@@ -36,7 +36,8 @@ permissions, task types). Tasks list only what the role adds — including `task
 1. **`scope` runs only on the server** (download and the daily reconciliation, through
    `query-for-user`, which applies the user's permissions). It may use subqueries over other
    entities. It is never applied on the device: rows that leave the scope are removed by the
-   reconciliation. Use `friendlyName`s only, never physical names.
+   reconciliation. Use `friendlyName`s only, never physical names. The server parses it (JSqlParser): no
+   `UNION` inside a subquery — write `(id in (A) or id in (B))`.
 2. Macros in `scope`: `$me.id` (logged user), `$today` (`'YYYY-MM-DD'`), `$daysAgo(n)`. They become
    quoted literals. An unknown macro makes the app skip that task.
 3. Order matters: a task's `scope` may reference earlier entities (clients before orders, orders
