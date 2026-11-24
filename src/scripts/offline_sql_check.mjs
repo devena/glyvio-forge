@@ -9,7 +9,8 @@
 // classes listed in an OfflineProfile `routes: [...]` or in `routerService.addOfflineAvailableRoutes`
 // (the screen class lives in the same file as its route). `--all` checks every .ts file. Helpers in
 // other files (utils/) are not followed: check them with --all.
-// Exit code 1 when a problem is found (for CI).
+// Exit code 1 when a problem is found (for CI). A line (or the line above it) with the comment
+// `offline-sql-ok` is accepted on purpose (e.g. the Postgres fallback of a portable helper).
 //
 // The rules mirror glyvio_core.OFFLINE_SQL_RULES (plugin core, services/offline_sql.ts): keep both
 // in sync. What the app rewrites by itself (ILIKE, ::casts, string_agg, convert_to, now(), the
@@ -80,22 +81,91 @@ if (!all && scope.files.size === 0) {
   process.exit(0);
 }
 
-const LITERAL = /`(?:\\[\s\S]|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
+/**
+ * The string literals of a TS source: `{ index, text }` with `index` at the opening quote and `text` the content,
+ * template expressions replaced by ` x ` (their own nested literals are returned too). Comments are skipped.
+ */
+function literals(src) {
+  const out = [];
+  let i = 0;
+  function readTemplate(start) {
+    // src[start] == '`'
+    let text = '';
+    let j = start + 1;
+    while (j < src.length) {
+      const c = src[j];
+      if (c === '\\') {
+        text += src.slice(j, j + 2);
+        j += 2;
+      } else if (c === '`') {
+        out.push({ index: start, text });
+        return j + 1;
+      } else if (c === '$' && src[j + 1] === '{') {
+        j = readCode(j + 2, '}');
+        text += ' x ';
+      } else {
+        text += c;
+        j++;
+      }
+    }
+    return j;
+  }
+  function readQuoted(start) {
+    const q = src[start];
+    let j = start + 1;
+    let text = '';
+    while (j < src.length && src[j] !== q && src[j] !== '\n') {
+      if (src[j] === '\\') {
+        text += src.slice(j, j + 2);
+        j += 2;
+      } else text += src[j++];
+    }
+    out.push({ index: start, text });
+    return j + 1;
+  }
+  // Reads code until the closing `end` (or the end of the source); returns the index after it.
+  function readCode(j, end) {
+    let depth = 0;
+    while (j < src.length) {
+      const c = src[j];
+      const n = src[j + 1];
+      if (c === '/' && n === '/') {
+        while (j < src.length && src[j] !== '\n') j++;
+      } else if (c === '/' && n === '*') {
+        const k = src.indexOf('*/', j + 2);
+        j = k < 0 ? src.length : k + 2;
+      } else if (c === '`') j = readTemplate(j);
+      else if (c === "'" || c === '"') j = readQuoted(j);
+      else if (c === '{') {
+        depth++;
+        j++;
+      } else if (c === '}') {
+        if (depth === 0 && end === '}') return j + 1;
+        depth--;
+        j++;
+      } else j++;
+    }
+    return j;
+  }
+  readCode(i, null);
+  return out;
+}
+
 const findings = [];
 for (const f of scope.files) {
   const src = sources.get(f);
-  for (const m of src.matchAll(LITERAL)) {
-    const raw = m[0];
-    if (raw.length < 8) continue;
-    // Template expressions become a placeholder; SQL text literals inside are blanked.
-    const body = raw.slice(1, -1).replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, ' x ');
-    const before = src.slice(Math.max(0, m.index - 40), m.index);
+  const lines = src.split('\n');
+  for (const lit of literals(src)) {
+    const body = lit.text;
+    if (body.length < 6) continue;
+    const before = src.slice(Math.max(0, lit.index - 40), lit.index);
     if (!SQL_HINT.test(body) && !SQL_CALL.test(before)) continue;
     const text = body.replace(/'(?:[^']|'')*'/g, (s) => `'${' '.repeat(Math.max(0, s.length - 2))}'`);
     for (const [id, pattern, message, hint] of RULES) {
       const r = pattern.exec(text);
       if (!r) continue;
-      const line = src.slice(0, m.index + 1 + r.index).split('\n').length;
+      const line = src.slice(0, lit.index).split('\n').length;
+      if (/offline-sql-ok/.test(`${lines[line - 2] ?? ''}${lines[line - 1] ?? ''}`)) continue;
       const excerpt = body.slice(Math.max(0, r.index - 30), r.index + r[0].length + 30).replace(/\s+/g, ' ').trim();
       findings.push({ file: path.relative(process.cwd(), f), line, rule: id, message, hint, excerpt });
     }

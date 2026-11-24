@@ -124,7 +124,8 @@ there).
 Checks, in this order:
 1. **Static**: `node ~/.claude/scripts/offline_sql_check.mjs plugin/app/src` lists `file:line` of the
    Postgres-only constructs in the files of the offline routes (`--all` for every file, e.g. utils;
-   exit code 1 = problems, use it in CI).
+   exit code 1 = problems, use it in CI). A deliberate Postgres-only line (e.g. the fallback for an
+   older core) takes the comment `// offline-sql-ok` on it or on the line above.
 2. **Developer options on, online** (web or phone): each query of a screen that is in a profile is
    checked by the core; problems go to that screen's console in the developer tools as
    `[offline SQL] <route>: <problem> — "<excerpt>". Use: <hint>`.
