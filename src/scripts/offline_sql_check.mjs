@@ -12,25 +12,28 @@
 // Exit code 1 when a problem is found (for CI). A line (or the line above it) with the comment
 // `offline-sql-ok` is accepted on purpose (e.g. the Postgres fallback of a portable helper).
 //
-// The rules mirror glyvio_core.OFFLINE_SQL_RULES (plugin core, services/offline_sql.ts): keep both
-// in sync. What the app rewrites by itself (ILIKE, ::casts, string_agg, convert_to, now(), the
+// The rules come from glyvio_core.OFFLINE_SQL_RULES (plugin core, services/offline_sql.ts): the block between the
+// offline-sql-rules marks is rewritten by `pnpm sync:offline-sql-rules` in the core (`--check` fails when stale).
+// What the app rewrites by itself (ILIKE, ::casts, string_agg, convert_to, now(), the
 // `transaction` table) and what its sqlite has (FILTER, window functions, -> and ->>) is not flagged.
 import fs from 'node:fs';
 import path from 'node:path';
 
+// <offline-sql-rules> generated from glyvio_core.OFFLINE_SQL_RULES (plugin core: pnpm sync:offline-sql-rules)
 const RULES = [
-  ['at-time-zone', /\bAT\s+TIME\s+ZONE\b/i, 'AT TIME ZONE does not exist in sqlite', 'glyvio_core.offlineSql.dayOf(column, zone)'],
-  ['date-functions', /\b(to_char|to_date|to_timestamp|date_trunc|date_part|extract|age|make_date|make_interval)\s*\(/i, 'Postgres date function', 'format dates in TS; periods as parameters (col >= ? and col < ?)'],
-  ['interval', /\binterval\b/i, 'interval does not exist in sqlite', 'compute the limit in TS and pass it as a parameter'],
-  ['date-cast', /::\s*(date|timestamp|timestamptz|time)\b/i, 'the cast is removed offline (compares the whole instant)', 'glyvio_core.offlineSql.dateOnlyDay(column) / dayOf(column, zone), or a range'],
-  ['distinct-on', /\bDISTINCT\s+ON\b/i, 'DISTINCT ON does not exist in sqlite', 'glyvio_core.offlineSql.firstValue(...)'],
-  ['lateral', /\bLATERAL\b/i, 'LATERAL does not exist in sqlite', 'a subquery in the SELECT (offlineSql.firstValue) or a plain JOIN'],
-  ['json-operators', /@>|<@|#>>?|\?\||\?&/, 'jsonb operator', 'glyvio_core.offlineSql.jsonHas(column) or handle the JSON in TS'],
-  ['json-functions', /\b(to_jsonb?|jsonb_[a-z_]+|json_(build_[a-z_]+|agg|object_agg|array_elements[a-z_]*|object_keys|typeof|strip_nulls|populate_[a-z_]+|to_record[a-z_]*|extract_path[a-z_]*|each_text)|row_to_json|array_to_json)\s*\(/i, 'Postgres json function', 'build the JSON in TS from plain columns'],
-  ['arrays', /\b(array_agg|unnest|array_length|array_position|generate_series)\s*\(|\bANY\s*\(|\bARRAY\s*\[/i, 'Postgres array', 'IN (...) built in TS; group_concat instead of array_agg'],
-  ['regex', /\s!?~\*?\s|\bSIMILAR\s+TO\b|\bregexp_[a-z]+\s*\(/i, 'regular expression', 'LIKE'],
-  ['string-functions', /\b(split_part|strpos|position|initcap|lpad|rpad|left|right|reverse|greatest|least|to_number)\s*\(/i, 'Postgres string/number function missing in sqlite', 'substr, instr, max/min with several arguments, or TS'],
+  ["at-time-zone", /\bAT\s+TIME\s+ZONE\b/i, "AT TIME ZONE does not exist in sqlite", "glyvio_core.offlineSql.dayOf(column, zone), or compare with the day/instant computed in TS"],
+  ["date-functions", /\b(to_char|to_date|to_timestamp|date_trunc|date_part|extract|age|make_date|make_interval)\s*\(/i, "Postgres date function", "format dates in TS; filter periods with parameters (column >= ? and column < ?)"],
+  ["interval", /\binterval\b/i, "interval does not exist in sqlite", "compute the limit in TS and pass it as a parameter"],
+  ["date-cast", /::\s*(date|timestamp|timestamptz|time)\b/i, "the cast is removed offline: the comparison takes the whole instant instead of the day", "glyvio_core.offlineSql.dateOnlyDay(column) or dayOf(column, zone); or a range (>= ? and < ?)"],
+  ["distinct-on", /\bDISTINCT\s+ON\b/i, "DISTINCT ON does not exist in sqlite", "glyvio_core.offlineSql.firstValue(...) (correlated subquery with ORDER BY ... LIMIT 1)"],
+  ["lateral", /\bLATERAL\b/i, "LATERAL does not exist in sqlite", "a subquery in the SELECT (glyvio_core.offlineSql.firstValue) or a plain JOIN"],
+  ["json-operators", /@>|<@|#>>?|\?\||\?&/, "jsonb operator (the app's sqlite has -> and ->>, not these)", "glyvio_core.offlineSql.jsonHas(column) for \"array contains\"; or read the column and handle it in TS"],
+  ["json-functions", /\b(to_jsonb?|jsonb_[a-z_]+|json_(build_[a-z_]+|agg|object_agg|array_elements[a-z_]*|object_keys|typeof|strip_nulls|populate_[a-z_]+|to_record[a-z_]*|extract_path[a-z_]*|each_text)|row_to_json|array_to_json)\s*\(/i, "Postgres json function", "build the JSON in TS from plain columns"],
+  ["arrays", /\b(array_agg|unnest|array_length|array_position|generate_series)\s*\(|\bANY\s*\(|\bARRAY\s*\[/i, "Postgres array", "IN (...) with the list built in TS; group_concat instead of array_agg"],
+  ["regex", /\s!?~\*?\s|\bSIMILAR\s+TO\b|\bregexp_[a-z]+\s*\(/i, "regular expression", "LIKE"],
+  ["string-functions", /\b(split_part|strpos|position|initcap|lpad|rpad|left|right|reverse|greatest|least|to_number)\s*\(/i, "Postgres string/number function missing in sqlite", "substr, instr, max/min with several arguments, or do it in TS"],
 ];
+// </offline-sql-rules>
 
 const SQL_HINT = /\b(select|from|where|join|order\s+by|group\s+by|case\s+when|coalesce|having)\b/i;
 const SQL_CALL = /(Raw|find|query|sql|Sql|SQL|where|Where)\w*\s*[:=(,]\s*$|(sql|Sql|SQL|query|where)\w*\s*[=:]\s*$/;

@@ -110,7 +110,7 @@ offline ("Esta parte da tela não funciona offline").
 | day of a date-only column (`due_date::date`) | `glyvio_core.offlineSql.dateOnlyDay('col')` |
 | `col >= ?::date` (cast removed offline) | pass the instant/day already computed in TS: `col >= ? and col < ?` |
 | `to_char`, `date_trunc`, `extract`, `interval` | format dates in TS; period limits as parameters |
-| `tags @> to_jsonb(?)` | `glyvio_core.offlineSql.jsonHas('tags')` (value as the `?` parameter, `dataType: 'TEXT'`) |
+| `tags @> to_jsonb(?)` | `glyvio_core.offlineSql.jsonHas('tags')` (value as the `?` parameter, `dataType: 'TEXT'`); the `QueryBuilder`'s own JSON filter and `distinctOnFields` are already portable |
 | `jsonb_build_object`, `to_jsonb`, `json_agg` | plain columns, JSON built in TS (`->>` is fine; or `offlineSql.jsonText('col', 'key')`) |
 | `DISTINCT ON`, `LATERAL` | `glyvio_core.offlineSql.firstValue(select, from, where, orderBy)` (correlated `… LIMIT 1`) |
 | `array_agg`, `ANY(?)`, `unnest`, `generate_series` | `IN (...)` built in TS, `group_concat` |
@@ -128,7 +128,9 @@ Checks, in this order:
    older core) takes the comment `// offline-sql-ok` on it or on the line above.
 2. **Developer options on, online** (web or phone): each query of a screen that is in a profile is
    checked by the core; problems go to that screen's console in the developer tools as
-   `[offline SQL] <route>: <problem> — "<excerpt>". Use: <hint>`.
+   `[offline SQL] <route>: <problem> — "<excerpt>". Use: <hint>`, plus one toast on the screen. The profiles'
+   task scopes are checked too (`[offline profile] ...`: UNION in a subquery, unknown macro, physical name, unknown
+   entity; `glyvio_core.offlineProfileService.validate()` returns the same list).
 3. **Phone**: the real test (rule 5 of the checklist).
 
 ### Legacy (profile "Padrão")
