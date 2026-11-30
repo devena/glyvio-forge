@@ -1,6 +1,6 @@
 ---
 name: external-user-api
-description: "Reference pattern for a Glyvio plugin that exposes an API consumed by a fully separate, non-Glyvio-authenticated application — an Angular/React/Flutter/mobile portal, a public-facing site, anything outside the internal Glyvio app shell. Covers the ExternalUser auth model, the read/write/report routing convention, multi-tenant scoping, security patterns for external-facing controllers, the framework-agnostic frontend integration contract, and the workspace docs structure (shared REQUIREMENTS.md + per-project CLAUDE.md). Does NOT prescribe how ExternalUser maps to a business identity (person, supplier, employee, ...) — that's project-specific and must be asked, never assumed. Does NOT cover report/dashboard *content* design (Plotly, KPI layout) — see the report-building skill/agent for that."
+description: "Reference pattern for a Glyvio plugin that exposes an API consumed by a fully separate, non-Glyvio-authenticated application — an Angular/React/Flutter/mobile portal, a public-facing site, anything outside the internal Glyvio app shell. Covers the ExternalUser auth model (invite links, password login, token expiration, attempt limit and password reset via externalUserService), the read/write/report routing convention, multi-tenant scoping, security patterns for external-facing controllers, the framework-agnostic frontend integration contract, and the workspace docs structure (shared REQUIREMENTS.md + per-project CLAUDE.md). Does NOT prescribe how ExternalUser maps to a business identity (person, supplier, employee, ...) — that's project-specific and must be asked, never assumed. Does NOT cover report/dashboard *content* design (Plotly, KPI layout) — see the report-building skill/agent for that."
 ---
 <!-- Generated from src/skills/external-user-api/SKILL.md by tools/generate.py. Edit the source, not this file. -->
 # Skill: External User API (plugin + separate app)
@@ -29,14 +29,65 @@ This is a **pattern reference**, not a code generator — apply the parts that f
   - Header: `Authorization: Bearer <jwt>` — used by any real HTTP client (the frontend's own API calls).
   - Query string: `?auth_token=<jwt>` — used when a link must open in a new tab with no way to attach a custom header (e.g. `<a href target="_blank">`). Confirmed: `?auth_token=malformed` fails the exact same way as a malformed `Authorization` header (`400 invalid_token`) — it's the same validation path, just a different transport.
 - A controller receives the resolved `externalUser: glyvio_entity.ExternalUser` as the second argument to `handle(request, externalUser)` — never re-derive identity from the raw token yourself.
-- **The token is issued by the platform when the `ExternalUser` is saved** — no plugin code signs tokens. Fill the required `token` column with any placeholder (e.g. `uuidService.v4()`); after the save, read `token` back: that value is the `auth_token` of the access link (`{portal URL}?auth_token={token}`). An "invite" flow is just: create the `ExternalUser` → read `token` back → deliver the link.
-  - **To revoke or rotate access, delete (or re-create) the `ExternalUser`**: requests with the old token are refused with `403`.
-  - Treat the token as a credential: only internal routes/screens with an internal permission may show it, and never return it from an `external`/`public` route.
+- **The token is issued by the platform, never signed by plugin code.** When the `ExternalUser` is created, fill the required `token` column with any placeholder (e.g. `uuidService.v4()`); the platform replaces it with a long-lived JWT, and reading `token` back gives the `auth_token` of an access link (`{portal URL}?auth_token={token}`). An "invite by link" flow is just: create the `ExternalUser` → read `token` back → deliver the link.
+  - **Saving an existing `ExternalUser` no longer changes its token** (core 0.13.37+): updates ignore `token`. To issue a new token — with an expiration — use `externalUserService.updateExternalUserToken` (see "Password login, token expiration and password reset" below); the previous token stops working immediately.
+  - To revoke all access, delete the `ExternalUser` (`deleted = true`): requests with its token are refused.
+  - Treat the token as a credential: only internal routes/screens with an internal permission may show it. The only `public` route that may return a token is your own login (or password-reset) controller, right after checking the credentials.
 - Controllers are framework-managed entrypoints: **never instantiate a controller manually**, inject
   one, or call another controller's `handle()` for reuse. Each route must extend
   `ExternalSimpleController` (or the applicable controller base) and be registered with
   `@Controller`. Extract shared authorization/business logic to a typed non-controller service,
   strategy, or helper; otherwise implement it in the new controller.
+
+---
+
+## 🔐 Password login, token expiration and password reset (core 0.13.37+)
+
+When the portal needs its own login (instead of, or besides, invite links), use **`glyvio_core.externalUserService`** on the server. Never hash passwords, sign tokens or count attempts in plugin code — the platform does it:
+
+| Method | What it does |
+| --- | --- |
+| `hashPassword(externalUserId, password): void` | Stores only a bcrypt hash of the password (replaces the previous one). Errors: `password_is_required`, `password_too_long` (over 72 bytes UTF-8), `external_user_not_found` (missing or deleted). |
+| `validatePassword(externalUserId, password): boolean` | `true` only if the password matches. `false` also for a missing/deleted user, a user without password, or a **locked** user. |
+| `updateExternalUserToken(externalUserId, expiresAt: Date): string` | Issues a new access JWT valid until `expiresAt` and makes it the current token (the previous one dies immediately). Errors: `invalid_expiration` (past or over 150 years), `external_user_not_found`. "No expiration" = a far date. |
+| `createPasswordResetToken(externalUserId, expiresAt: Date): string` | Single-use reset token `<id>.<random>` (256 bits), valid up to **24 h**; only its SHA-256 hash is stored, and a new request replaces the previous one. |
+| `resetPasswordWithToken(resetToken, newPassword): boolean` | Valid token: sets the new password, consumes the token, clears the attempts and **revokes the current access token** (call `updateExternalUserToken` to log the user in). Wrong, expired or used token: `false`. An invalid new password throws and does not consume the token. |
+| `resetPasswordAttempts(externalUserId): void` | Clears the failed attempts and the lock (e.g. support unlocking a user). |
+
+Rules the platform enforces:
+
+- **Attempt limit:** 5 consecutive wrong passwords lock the login for 1 min; each further error after the lock expires doubles it (2, 4, 8… up to 60 min). While locked, `validatePassword` returns `false` even for the right password, and attempts don't count. The right password, a password reset or `resetPasswordAttempts` clear the counter. The counter is saved in its own transaction, so it counts even when your controller throws on a wrong password.
+- **Never reset the attempts after a failed login** — that disables the limit. A generic save of `ExternalUser` can only clear `password_failed_attempts`/`password_locked_until` (any other value is ignored), and never writes `password_hash` or the reset columns.
+- **Expired tokens** are refused on `external/*` routes (`401 expired_token`).
+- The methods need no session (login runs without one) and **check no permission**: authorization is yours — which `ExternalUser` matches the login identifier, rate limits per IP, what to tell the user.
+- `hashPassword`, `updateExternalUserToken`, `createPasswordResetToken`, `resetPasswordWithToken` and `resetPasswordAttempts` write: call them from write routes (`custom/public/sync/...` for public login/reset, `external/write` for "change my password"). `validatePassword` works on any route.
+
+Recommended flows (the mapping from login identifier — e-mail, document… — to `externalUserId` is project-specific, see the first section):
+
+```ts
+// public login (custom/public/sync/{cid}/portal_login)
+const id = findExternalUserIdByLogin(request.body.login); // project-specific; undefined when not found
+if (!id || !glyvio_core.externalUserService.validatePassword(id, request.body.password)) {
+  throw new glyvio_core.GlyvioError({ message: 'invalid_credentials', arguments: {} }); // same answer for every failure
+}
+const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+return { token: glyvio_core.externalUserService.updateExternalUserToken(id, expiresAt), expiresAt: expiresAt.toISOString() };
+
+// public "forgot my password": always answer the same, whether the login exists or not
+const id = findExternalUserIdByLogin(request.body.login);
+if (id) {
+  const resetToken = glyvio_core.externalUserService.createPasswordResetToken(id, new Date(Date.now() + 30 * 60 * 1000));
+  sendResetLink(id, `${portalUrl}/reset?t=${encodeURIComponent(resetToken)}`); // e-mail/SMS: project-specific
+}
+return { ok: true }; // never return the reset token itself
+
+// public "new password" screen
+if (!glyvio_core.externalUserService.resetPasswordWithToken(request.body.resetToken, request.body.password)) {
+  throw new glyvio_core.GlyvioError({ message: 'invalid_or_expired_link', arguments: {} });
+}
+```
+
+Frontend: treat `401 expired_token` like any other auth failure (send the user to the login screen).
 
 ---
 
