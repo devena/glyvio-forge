@@ -1,6 +1,6 @@
 ---
 name: query-external-datasource
-description: "Writes code (server, app, or environment layer) that reads or triggers third-party data (ERPs, marketplaces, external systems) on demand through glyvio-plugin-sync's `sync.SyncClient` — ad-hoc queries against an already-registered dataSource, forcing a sync task to run now, or excluding a record from future sync. Does NOT configure dataSources/tasks/scheduledTasks (done by the end user via the Sync admin UI) and does NOT react to inbound synced data (use create-sync-interceptor for that)."
+description: "Writes code (server or environment layer; app layer only on admin-only screens — for regular users the app calls a server controller that uses the client) that reads or triggers third-party data (ERPs, marketplaces, external systems) on demand through glyvio-plugin-sync's `sync.SyncClient` — ad-hoc queries against an already-registered dataSource, forcing a sync task to run now, or excluding a record from future sync. Does NOT configure dataSources/tasks/scheduledTasks (done by the end user via the Sync admin UI) and does NOT react to inbound synced data (use create-sync-interceptor for that)."
 ---
 # Agent Skill: Query External Datasource via Sync
 
@@ -10,6 +10,8 @@ This document defines a structured AI agent skill. Other AI coding agents or dev
 >
 > **Not a substitute for `create-sync-interceptor`.** That skill is *reactive* — it fires automatically when the scheduled sync pipeline pulls a record in. This skill is for code that *actively* asks the sync engine to read or trigger something **right now** (e.g. a button, an `@Action`, a Jeannie `@CustomTool`).
 >
+> ⛔ **In `plugin/app`, `sync.SyncClient` only works for administrator users.** The sync service refuses calls made in the name of a non-administrator user with `400 {"type":"validation","errors":[{"reason":"operation_not_available","args":{"loggedUserId":"<user id>"}}]}`. A screen that calls `new sync.SyncClient()...call(...)` directly in the app works when you test it as an administrator and breaks for every regular user. Any code that regular users reach — screens, cards, modals, carts, action handlers — must call `SyncClient` **in `plugin/server`** (a controller or strategy with a fixed query and validated parameters) and reach it from the app with `glyvio_core.restService.postController` (see `create-controller`). Use `SyncClient` directly in `plugin/app` only on screens restricted to administrators.
+
 > **Not a config-authoring skill.** `dataSources`, `tasks`, and `scheduledTasks` are configured by the end user through the Sync plugin's own admin page in the app. This skill never creates or edits that config — it only discovers existing names (via `getConfig()`) and writes code against them.
 
 ---
@@ -50,7 +52,7 @@ This document defines a structured AI agent skill. Other AI coding agents or dev
 1. **Access pattern** — which of the five `SyncClient` capabilities the task needs (see table below).
 2. **`dataSourceName` / `taskName`** — the exact, already-registered name to target. **Never invent these.** If unknown, either ask the user or call `sync.SyncClient().getConfig()` first and read `dataSources` / `tasks` from the result.
 3. **Call context** (`environmentId`, optional `secretId`) — every `SyncClient` method returns a thunk requiring `.call({ environmentId, secretId })`; source these from the current request/session context, the same way other cross-plugin service calls in this codebase do.
-4. **Target layer** — `plugin/server`, `plugin/app`, or `plugin/environment`. `SyncClient` exposes the identical 9 methods in all three (it's a separately generated `service.ts` per layer), but `.call(...)` is **synchronous** in `plugin/server` and returns a **`Promise`** in `plugin/app`/`plugin/environment` (must `await`) — see constraint 2.
+4. **Target layer** — `plugin/server`, `plugin/app`, or `plugin/environment`. `SyncClient` exposes the identical 9 methods in all three (it's a separately generated `service.ts` per layer), but `.call(...)` is **synchronous** in `plugin/server` and returns a **`Promise`** in `plugin/app`/`plugin/environment` (must `await`) — see constraint 3. In `plugin/app` it only works for administrators — see constraint 2.
 5. **Business logic** — what to do with the result (e.g. map external rows onto a local entity, decide when to force a resync, which record to exclude and why).
 
 ---
@@ -62,11 +64,12 @@ This document defines a structured AI agent skill. Other AI coding agents or dev
    { "dependencies": [{ "pluginName": "sync", "version": "latest" }] }
    ```
    Once declared, `sync.SyncClient` (and its types) are available as an ambient global in `plugin/server/src/**`, `plugin/app/src/**`, and `plugin/environment/src/**` alike — same convention as `glyvio_core.*` / `glyvio_entity.*`. Do **not** `import` it.
-2. **Available in all three layers, but sync vs. async**: `SyncClient` exposes the same 9 methods in `plugin/server`, `plugin/app`, and `plugin/environment`. In `plugin/server`, `.call(...)` returns the result directly (synchronous). In `plugin/app` and `plugin/environment`, `.call(...)` returns a `Promise` — you **must** `await` it. Do not add `await` on the server side (that would be a type error, mirroring the sync/async split documented for `QueryBuilder` in `create-sync-interceptor`) and do not forget it on the app/environment side.
-3. **Raw SQL, external schema**: `queryList`/`queryFirst`/`jeannieQueryList`/`jeannieQueryFirst` run the given `query` string **against the third-party system's own schema** (via the registered `dataSource`), not against `glyvio_entity` models. Column names are whatever the external system uses — do not assume they match local entity fields.
-4. **Config is read-only from here**: use `getConfig()` to discover valid `dataSourceName`/`taskName`/`entityName` values. Never generate or write `SyncConfigModel`/`SyncTaskConfigModel` entries — that is the end user's job in the Sync admin UI.
-5. **No default try-catch**: let `SyncClient` call failures propagate. Throw `glyvio_core.GlyvioError` for business-relevant failures (e.g. "no rows returned from ERP for this code").
-6. **Type Safety**: type the generic on `queryList<T>`/`queryFirst<T>`/`jeannieQueryList<T>`/`jeannieQueryFirst<T>` to the shape of the external row you expect — this is a plain data shape you define, not a `glyvio_entity` class.
+2. **App layer: administrators only.** See the ⛔ note at the top: in `plugin/app` the call runs in the name of the logged user and the sync service answers `operation_not_available` for non-administrators. For regular users, put the call in `plugin/server` and expose it through a controller.
+3. **Available in all three layers, but sync vs. async**: `SyncClient` exposes the same 9 methods in `plugin/server`, `plugin/app`, and `plugin/environment`. In `plugin/server`, `.call(...)` returns the result directly (synchronous). In `plugin/app` and `plugin/environment`, `.call(...)` returns a `Promise` — you **must** `await` it. Do not add `await` on the server side (that would be a type error, mirroring the sync/async split documented for `QueryBuilder` in `create-sync-interceptor`) and do not forget it on the app/environment side.
+4. **Raw SQL, external schema**: `queryList`/`queryFirst`/`jeannieQueryList`/`jeannieQueryFirst` run the given `query` string **against the third-party system's own schema** (via the registered `dataSource`), not against `glyvio_entity` models. Column names are whatever the external system uses — do not assume they match local entity fields.
+5. **Config is read-only from here**: use `getConfig()` to discover valid `dataSourceName`/`taskName`/`entityName` values. Never generate or write `SyncConfigModel`/`SyncTaskConfigModel` entries — that is the end user's job in the Sync admin UI.
+6. **No default try-catch**: let `SyncClient` call failures propagate. Throw `glyvio_core.GlyvioError` for business-relevant failures (e.g. "no rows returned from ERP for this code").
+7. **Type Safety**: type the generic on `queryList<T>`/`queryFirst<T>`/`jeannieQueryList<T>`/`jeannieQueryFirst<T>` to the shape of the external row you expect — this is a plain data shape you define, not a `glyvio_entity` class.
 
 ---
 
@@ -89,7 +92,7 @@ Every method returns `{ call: (args: { environmentId, secretId? }) => Result }`.
 
 1. **Resolve the target name.** If `dataSourceName`/`taskName` wasn't given, call `sync.SyncClient().getConfig().call({ environmentId })` and read `.value.dataSources` / `.value.tasks` to confirm the exact name — or ask the user.
 2. **Declare the dependency.** Check the plugin's `manifest.json` for `{ "pluginName": "sync" }` under `dependencies`; add it if missing (this makes the `sync` global namespace available at compile time).
-3. **Write the call site** in the layer where the trigger originates — an `@Action`/`@CustomTool`/controller in `plugin/server`, a `@SystemTool`/`@Action` in `plugin/environment`, or a UI handler in `plugin/app` — never inside a `@SyncInterceptor` (that's the inbound/reactive path, see `create-sync-interceptor`).
+3. **Write the call site** in `plugin/server` (an `@Action`/`@CustomTool`/controller/strategy) or `plugin/environment` (a `@SystemTool`/`@Action`) — never inside a `@SyncInterceptor` (that's the inbound/reactive path, see `create-sync-interceptor`). **When the trigger is a screen used by regular users, the call goes in a `plugin/server` controller** (fixed query, parameters validated — `SyncClient` takes a plain SQL string, so never paste raw user input into it) and the screen calls that controller with `glyvio_core.restService.postController`. A UI handler in `plugin/app` may call `SyncClient` directly only on a screen restricted to administrators.
 4. **Build check**: compile the affected subproject(s) (`pnpm run build:fast` or `pnpm tsc --noEmit`) to confirm types resolve, paying attention to the sync/async split from constraint 2.
 
 ---
@@ -126,7 +129,32 @@ new sync.SyncClient()
   .call({ environmentId: context.environmentId });
 ```
 
-**`plugin/app`** / **`plugin/environment`** — same API, but `.call(...)` returns a `Promise`:
+**Screen used by regular users** — the query runs in a `plugin/server` controller; the app only calls the controller:
+
+```typescript
+// plugin/server — controller (see create-controller for registration)
+interface ZipcodeRequest { zipcode: string }
+interface ZipcodeResponse { city?: string; state?: string; street?: string; district?: string }
+
+// inside the controller's handler, with `body: ZipcodeRequest`:
+const zipcode = glyvio_core.StringUtils.onlyNumbers(body.zipcode); // never paste raw input into the SQL
+const row = new sync.SyncClient()
+  .queryFirst<{ nomcid: string; sigufs: string; endcid: string; baicid: string }>({
+    query: `select top 1 nomcid, sigufs, endcid, baicid from e008cep where cepini <= ${zipcode} and cepfim >= ${zipcode} order by cepini desc`,
+    dataSourceName: '<RegisteredDataSourceName>',
+  })
+  .call({ environmentId: '<environmentId>' });
+return { city: row?.result?.nomcid, state: row?.result?.sigufs, street: row?.result?.endcid, district: row?.result?.baicid };
+
+// plugin/app — the screen calls the controller, never SyncClient:
+const address = await glyvio_core.restService.postController<ZipcodeResponse>(
+  'private',
+  '<controllerId>',
+  { zipcode } satisfies ZipcodeRequest,
+);
+```
+
+**`plugin/app` on an administrator-only screen** / **`plugin/environment`** — same API, but `.call(...)` returns a `Promise`:
 
 ```typescript
 const result = await new sync.SyncClient()
@@ -143,7 +171,9 @@ const result = await new sync.SyncClient()
 
 - [ ] `dataSourceName`/`taskName` confirmed against `getConfig()` or the user — never invented.
 - [ ] `sync` declared as a dependency in `manifest.json` (`pluginName: "sync"`).
-- [ ] Call site lives in the correct layer (`@Action`/`@CustomTool`/controller in server, `@SystemTool`/`@Action` in environment, UI handler in app), not in an interceptor.
+- [ ] Call site lives in the correct layer (`@Action`/`@CustomTool`/controller/strategy in server, `@SystemTool`/`@Action` in environment), not in an interceptor.
+- [ ] No `SyncClient` call in `plugin/app` on a screen regular users reach — for them the app calls a server controller (`restService.postController`); otherwise non-administrators get `operation_not_available`. Tested as a **non-administrator** user, not only as an administrator.
+- [ ] User input never pasted raw into the SQL string (numbers only / validated values).
 - [ ] `await` used on `.call(...)` in `plugin/app`/`plugin/environment`, omitted in `plugin/server`.
 - [ ] No config authored or edited (`dataSources`/`tasks`/`scheduledTasks` are the end user's responsibility).
 - [ ] No try-catch unless explicitly requested; business failures throw `glyvio_core.GlyvioError`.
