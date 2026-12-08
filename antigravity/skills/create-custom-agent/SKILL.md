@@ -10,6 +10,8 @@ description: "Generates a custom AI Agent (custom_chat_agent) registered in mani
 
 This document defines a structured AI agent skill. Other AI coding agents or developers can load and execute this skill to generate and register a **Custom Agent** (`custom_chat_agent`) in the Glyvio plugin system. Custom Agents are specialized LLM instances equipped with their own system prompts, permissions, and custom tools to perform complex orchestrations, background processing, or multi-step logic (e.g., web scraping, sql execution, calculations).
 
+> **Which tool skill?** The tools of a custom agent are only for that agent. To offer a tool to an **external AI assistant** connected to the company's MCP server (Claude, ChatGPT, with an API key or OAuth), use **`create-mcp-tool`** (`@McpTool`, server layer) instead.
+
 > Use this skill when you need an autonomous, specialized entity that executes multi-step workflows, runs local environment-level tools, or maintains conversational memory to complete a specific role.
 
 ---

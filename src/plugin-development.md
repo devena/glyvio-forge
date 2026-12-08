@@ -315,6 +315,7 @@ As skills geram código seguindo os padrões do projeto. Invoque no chat com
 | `/create-after-commit-interceptor` | Side effect após commit durável |
 | `/create-sync-interceptor`         | Interceptor de operação sync    |
 | `/create-controller`               | Endpoint HTTP                   |
+| `/create-mcp-tool`                 | Tool do servidor MCP (assistentes de IA externos, `@McpTool`) |
 | `/create-strategy`                 | Lógica de negócio encapsulada   |
 | `/create-workflow-step`            | Passo de workflow / job periódico agendado pelo plugin |
 | `/survey-workflow-candidates`      | Levantar o que o plugin deveria oferecer ao motor de workflow (só relatório) |

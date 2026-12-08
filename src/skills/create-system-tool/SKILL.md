@@ -6,6 +6,8 @@ description: "Generates and registers a custom @SystemTool in the Environment la
 
 This document defines a structured AI agent skill. Other AI coding agents or developers can load and execute this skill to generate and register an **Environment-layer System Tool** (`@glyvio_core.SystemTool`). System Tools are utilities designed to interface directly with the AI Agent, acting as its eyes, ears, and hands: they read local system status (briefings, offline inventory, schedules) or write/update resources (register a visit, log a delivery) during natural-language chats.
 
+> **Which tool skill?** This one is for tools the **Jeannie agent** runs in the customer's environment (`@SystemTool`). A tool for an **external AI assistant** connected to the company's MCP server (Claude, ChatGPT, with an API key or OAuth) is a different registry in the server layer: use **`create-mcp-tool`** (`@McpTool`). A `@SystemTool` never shows up in the MCP server.
+
 > Use this skill when the requested behavior must be **callable by the AI Agent**. If the behavior is a public RPC method or heavy local processing not exposed to the AI, use an `@Action` instead.
 
 ---
