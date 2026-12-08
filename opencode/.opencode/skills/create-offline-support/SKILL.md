@@ -36,7 +36,8 @@ permissions, task types). Tasks list only what the role adds — including `task
 1. **`scope` runs only on the server** (download and the daily reconciliation, through
    `query-for-user`, which applies the user's permissions). It may use subqueries over other
    entities. It is never applied on the device: rows that leave the scope are removed by the
-   reconciliation. Use `friendlyName`s only, never physical names.
+   reconciliation. Use `friendlyName`s only, never physical names. The server parses it (JSqlParser): no
+   `UNION` inside a subquery — write `(id in (A) or id in (B))`.
 2. Macros in `scope`: `$me.id` (logged user), `$today` (`'YYYY-MM-DD'`), `$daysAgo(n)`. They become
    quoted literals. An unknown macro makes the app skip that task.
 3. Order matters: a task's `scope` may reference earlier entities (clients before orders, orders
@@ -46,9 +47,8 @@ permissions, task types). Tasks list only what the role adds — including `task
 5. Mark a route only if **everything** it does works offline: no `restService`, no environment
    action, no report, no send modal, no `sequenceService`; every entity it queries is in the profile
    (an entity outside it just comes back empty).
-6. Screen SQL runs as-is on SQLite. The app rewrites `ILIKE`, `::casts`, `string_agg`,
-   `convert_to(x,'UTF8')` and `now()`; anything else Postgres-only (`jsonb` operators, `DISTINCT ON`,
-   `to_char`, `date_trunc`, `interval`, `~`) breaks offline — avoid it in offline screens.
+6. Screen SQL runs as-is on the app's own SQLite (3.5x, same on every device). See **Offline SQL**
+   below: write it portable, run the check, test with developer options on.
 7. Attachments: up to 20 MB per file (`maxSizeMb` is capped); `mode: 'FULL'` defaults to Wi-Fi only;
    `maxAttachmentsMb` on the profile caps the total (default 500). A file picked while offline (≤ 20
    MB) is kept on the device and sent by the queue before the record that links it.
@@ -97,6 +97,43 @@ export function register<Plugin>OfflineProfile(): void {
 register<Plugin>OfflineProfile();
 ```
 
+## 🗄️ Offline SQL
+
+The raw SQL of an offline screen (`queryService.find`, `addWhereRaw`, `addOrderByRaw`, the
+`QueryBuilder` joins) runs on the device's SQLite. The app rewrites `ILIKE`, `::casts`, `string_agg`,
+`convert_to(x, 'UTF8')`, `now()` and quotes the `transaction` table; its SQLite also has `FILTER`,
+window functions and the json `->`/`->>` operators. Everything else Postgres-only breaks the screen
+offline ("Esta parte da tela não funciona offline").
+
+| Breaks offline | Write instead |
+| --- | --- |
+| `col AT TIME ZONE 'z'`, `(…)::date` of a timestamp | `glyvio_core.offlineSql.dayOf('col', 'America/Sao_Paulo')` (`'YYYY-MM-DD'` text) |
+| day of a date-only column (`due_date::date`) | `glyvio_core.offlineSql.dateOnlyDay('col')` |
+| `col >= ?::date` (cast removed offline) | pass the instant/day already computed in TS: `col >= ? and col < ?` |
+| `to_char`, `date_trunc`, `extract`, `interval` | format dates in TS; period limits as parameters |
+| `tags @> to_jsonb(?)` | `glyvio_core.offlineSql.jsonHas('tags')` (value as the `?` parameter, `dataType: 'TEXT'`); the `QueryBuilder`'s own JSON filter and `distinctOnFields` are already portable |
+| `jsonb_build_object`, `to_jsonb`, `json_agg` | plain columns, JSON built in TS (`->>` is fine; or `offlineSql.jsonText('col', 'key')`) |
+| `DISTINCT ON`, `LATERAL` | `glyvio_core.offlineSql.firstValue(select, from, where, orderBy)` (correlated `… LIMIT 1`) |
+| `array_agg`, `ANY(?)`, `unnest`, `generate_series` | `IN (...)` built in TS, `group_concat` |
+| `~`, `regexp_*`, `split_part`, `strpos`, `left`, `greatest` | `LIKE`, `substr`, `instr`, `max(a, b)`, or TS |
+
+`offlineSql` follows the app's mode (the app sends `WORKING_OFFLINE` to the core): the same call
+returns the Postgres fragment online and the SQLite one offline. The server parses SQL with
+JSqlParser: prefer the helpers to hand-written variants (`substr(CAST(x AS TEXT), 1, 10)` is refused
+there).
+
+Checks, in this order:
+1. **Static**: `node .opencode/scripts/offline_sql_check.mjs plugin/app/src` lists `file:line` of the
+   Postgres-only constructs in the files of the offline routes (`--all` for every file, e.g. utils;
+   exit code 1 = problems, use it in CI). A deliberate Postgres-only line (e.g. the fallback for an
+   older core) takes the comment `// offline-sql-ok` on it or on the line above.
+2. **Developer options on, online** (web or phone): each query of a screen that is in a profile is
+   checked by the core; problems go to that screen's console in the developer tools as
+   `[offline SQL] <route>: <problem> — "<excerpt>". Use: <hint>`, plus one toast on the screen. The profiles'
+   task scopes are checked too (`[offline profile] ...`: UNION in a subquery, unknown macro, physical name, unknown
+   entity; `glyvio_core.offlineProfileService.validate()` returns the same list).
+3. **Phone**: the real test (rule 5 of the checklist).
+
 ### Legacy (profile "Padrão")
 
 Without a profile selected the app uses the entities of every `SimpleOfflineEntityInterceptor`
@@ -111,6 +148,8 @@ Keep it only for existing plugins; new work uses profiles.
 - [ ] Profile registered once in `index.ts`, `key` prefixed by the plugin, label/description translated.
 - [ ] Every entity the screens read is a task, big ones bounded, with `deleted = false` and indexes.
 - [ ] Child tasks repeat the parent scope; tasks in dependency order.
-- [ ] Only routes that fully work offline (no controller, report, send modal, Postgres-only SQL).
+- [ ] Only routes that fully work offline (no controller, report, send modal).
+- [ ] `offline_sql_check.mjs` clean for the offline screens (and their utils with `--all`); no
+      `[offline SQL]` warning in the developer tools when opening each screen online.
 - [ ] Tested on the phone: pick the profile in the Sync Monitor, wait for the first load, turn offline
       mode on, open each screen, save, turn it off and check the queue was sent.
