@@ -5,6 +5,8 @@ description: "Generates a standard entity creation/modification form inside a mo
 <!-- Generated from src/skills/create-edit-modal/SKILL.md by tools/generate.py. Edit the source, not this file. -->
 # Agent Skill: Create Custom Edit Modal View in Glyvio
 
+> **Jeannie on this screen:** the core already gives her the title, record, filters and rows. To let her act here (fill in fields, save), use the skill `expose-screen-to-jeannie`; actions that save, send or delete must ask for confirmation.
+
 > **Padrão visual moderno:** monte o conteúdo com `glyvio_core.ui` e `SurfaceDesign`/`StackLayoutDesign`/`GridLayoutDesign`
 > (guia `.opencode/references/modern_layout.md`): cuidado com a ordem do `padding` (CSS nos modernos, LTRB nos antigos), spans
 > responsivos no grid, cor por nome + `variant`, textos com chave ICU (`.opencode/references/i18n.md`) e prints em 1440×900 e 390×844.

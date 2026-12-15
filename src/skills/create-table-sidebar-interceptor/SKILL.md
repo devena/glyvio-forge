@@ -14,7 +14,7 @@ Hooks of `glyvio_core.SimpleTableSidebarInterceptor<S, E, GS>`:
 | `populateQueryBuilder(state, queryBuilder)` | extra restrictions, joins your cells need |
 | `applyColumnSort(state, queryBuilder, sort): boolean` | ORDER BY of a `sortable` column you added (`true` = applied) |
 | `populateGroupOrderBy(state, queryBuilder)` | group ORDER BY, ahead of the user's column sorting |
-| `populateJeannieContext(state, context)` | assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Plus the common hooks (`@@REFERENCES@@/views_and_interceptors.md` §3). Quick filters are not
 interceptable; add your own filter as an app-bar toggle handled in `onEvent`.

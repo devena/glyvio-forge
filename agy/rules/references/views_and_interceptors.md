@@ -77,10 +77,21 @@ action with that key in its own `events()` (see skill `use-builtin-dialogs`).
 
 ### Jeannie (AI assistant) context
 
-A view may describe itself to the assistant with `getJeannieContext(state)` returning a
-`glyvio_core.CoreJeannieContext`: `{ text, viewName, jsonData, actions: { key, description }[] }`.
-Interceptors extend it in `populateJeannieContext(state, context)` — merge into the received object,
-never replace it.
+Since core 0.14.20 the core describes every screen to the Jeannie 3.1 by itself (title, record, filters, loaded
+rows; a `SimpleCart` also gets `add_item`/`remove_item`). A view completes it with:
+
+| Need | Override |
+| --- | --- |
+| Entity of `routeParams.id` | `getJeannieFocusEntity(state)` |
+| Actions she may run on the screen | `getJeannieScreenContext(state, context)` — push to `context.actions` |
+| The same, from an interceptor | `populateJeannieScreenContext(state, context)` — change `context` in place |
+| Data for the cards of the records she cites | `getJeannieCardData(state, ref)` |
+
+An action that saves, sends or deletes **must** have `needs_confirmation: true` and `undo: 'none'`, otherwise it runs
+without asking. Full pattern: skill `expose-screen-to-jeannie`.
+
+Old form, still answered but not for new code: `getJeannieContext(state)` returning a
+`glyvio_core.CoreJeannieContext` and the interceptors' `populateJeannieContext(state, context)`.
 
 ---
 
@@ -125,11 +136,12 @@ Hooks every view interceptor inherits (`CoreAppInterceptorView<S, V>`):
 | `onEvent(state, key, data)` | **after** the view's own `events()` finished — a side effect, not a "before" hook; it cannot cancel what the view did, but it can handle a brand-new key you added yourself |
 | `getEntitiesListenning(state, list)` | push extra `EntityListenning` entries |
 | `getRpcId(state, rpcId)` / `onRpcReceived(state, action)` | server push |
+| `populateJeannieScreenContext(state, context)` | actions and context for the Jeannie (skill `expose-screen-to-jeannie`) |
 | `getScreenPresenceToTrack(state, id)` | presence id |
 | `getView()` | the view instance (to call its public methods, e.g. `getView().showToastInfo(...)`) |
 
 Each view family adds its own hooks (`getDesign`, `getDesignForCell`, `getDesignForRow`,
-`populateQueryBuilder`, `populateMainFilter`, `populateJeannieContext`, `onSave`, ...). The
+`populateQueryBuilder`, `populateMainFilter`, `onSave`, ...). The
 `create-*-interceptor` skills list them per family; the `.d.ts` is the final word.
 
 Rules:

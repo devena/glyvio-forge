@@ -20,7 +20,7 @@ description: "Generates a custom class extending SimpleBatchCartInterceptor to c
 | `onAddItemToCart(state, entityName, entityId, data, addedEntity): Promise<I>` | adjust and **return** the added DTO |
 | `onRemoveItemFromCart(...)`, `onUpdateItem(key, state, old, new)` | side effects |
 | `getStatusItemOfCart(state, entityName, entityId, data)` | return a `CartItemStatus` to override the status shown for an item (or `undefined`) |
-| `populateJeannieContext(state, context)` | assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Prefer the target's own interceptor base when it exists (e.g. `glyvio_core.TaskBatchCartInterceptor`).
 

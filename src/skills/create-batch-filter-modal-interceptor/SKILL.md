@@ -13,7 +13,7 @@ fill a filter form and returns the ids of the matching records. Its interceptor
 | `getDesign(state, design: SimpleEditModalDesign)` | add filter fields to the form (find the form layout with `design.findWidgetByKey`) |
 | `populateQueryBuilder(state, queryBuilder)` | apply your fields to the query that selects the records |
 | `onEntityUpdate(state, structureName, objectId)` | react to listened record changes |
-| `populateJeannieContext(state, context)` | assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Plus the common hooks (`@@REFERENCES@@/views_and_interceptors.md` §3). Prefer the target's own
 interceptor base when it exists (e.g. `glyvio_core.TaskFilterModalInterceptor`).

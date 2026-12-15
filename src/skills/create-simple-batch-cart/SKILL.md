@@ -4,6 +4,8 @@ description: "Generates a spreadsheet-style batch/bulk-editing cart drawer (exte
 ---
 # Agent Skill: Create Custom SimpleBatchCart View in Glyvio
 
+> **Jeannie on this screen:** the core already gives her the title, record, filters and rows. To let her act here (add or change lines, save), use the skill `expose-screen-to-jeannie`; actions that save, send or delete must ask for confirmation.
+
 This document defines a structured AI agent skill. Other AI coding agents or developers can load and execute this skill to generate a fully functional batch (bulk-editing) cart drawer panel — extending `SimpleBatchCart` — within a Glyvio plugin project.
 
 `SimpleBatchCart` is the **table/spreadsheet** sibling of `SimpleCart`: instead of a single item edited through form sections, it renders a spreadsheet-like table where many DTO rows are added (individually via a cart button, in bulk via a filter selection, or imported from a spreadsheet file), edited inline column-by-column, and persisted together in one batch save.
