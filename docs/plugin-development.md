@@ -285,6 +285,7 @@ As skills geram código seguindo os padrões do projeto. Invoque no chat com
 | `/create-table-entity-modal`  | Picker de entidade em tabela            |
 | `/create-batch-filter-modal`  | Filtro que devolve ids para lote        |
 | `/create-wizard-modal`        | Modal em passos genérico                |
+| `/create-guided-tour`         | Passo a passo guiado sobre telas existentes ("Fazer juntos") |
 | `/create-tab-sidebar`         | Sidebar com abas                        |
 | `/create-table-sidebar`       | Sidebar com tabela de registros relacionados |
 | `/create-side-panel`          | Painel embutido em cart/modal/master-detail |
