@@ -26,7 +26,7 @@ To run this skill, the agent must obtain or ask for the following inputs:
 
 1. **Entity Name** (e.g., `Product`, `Supplier`): The database model in `glyvio_entity.*` to select.
 2. **Plugin Namespace** (e.g., `my_plugin`): The namespace registered for the plugin.
-3. **Route Path** (e.g., `/product-entity-table`): The URL path for the modal (must start with `/` and be a single word/slug).
+3. **Route Path**: when this is the entity's main picker, `/<structure-name>-entity` with **every `_` replaced by `-`** (`project_task` → `/project-task-entity`), so record links, the "Vínculos" picker and conversation titles find it. Use another slug (e.g., `/product-entity-table`) only when the entity already has its canonical picker; see "Canonical routes of an entity" in `~/.claude/references/views_and_interceptors.md`.
 4. **Table Columns** (e.g. `code`/`Code`/120, `name`/`Name`/`SMALL`, `price`/`Price`/100): key (`columnName`), title, and width (a number in px, or `SMALL`/`MEDIUM`/`LARGE`) for each visible column.
 5. **Chip text** (e.g., `item.name`): Label displayed in selection chips once an item is picked.
 6. **Selection text** (e.g., `item.name`): Default text returned in "select" style textfields.

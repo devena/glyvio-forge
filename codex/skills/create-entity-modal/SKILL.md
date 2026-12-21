@@ -27,7 +27,7 @@ To run this skill, the agent must obtain or ask for the following inputs:
 
 1. **Entity Name** (e.g., `Customer`, `ChatAgent`): The database model in `glyvio_entity.*` to select.
 2. **Plugin Namespace** (e.g., `my_plugin`): The namespace registered for the plugin.
-3. **Route Path** (e.g., `/customer-entity`): The URL path for the modal (must start with `/` and be a single word/slug).
+3. **Route Path**: `/<structure-name>-entity`, the entity's structure name with **every `_` replaced by `-`** (`customer` → `/customer-entity`, `project_task` → `/project-task-entity`). It is not a free choice: see "Canonical routes of an entity" in `~/.claude/references/views_and_interceptors.md`.
 4. **Display Layout**:
    - **Cell layout** (e.g., `item.name` and `item.code`): Visual components to represent each entity in the list.
    - **Chip text** (e.g., `item.name`): Label displayed in selection chips.
@@ -96,7 +96,7 @@ export interface <EntityName>EntityModalState extends glyvio_core.SimpleEntityMo
  */
 export class <EntityName>EntityModalRoute extends glyvio_core.SimpleEntityModalRoute<<EntityName>EntityModalOptions> {
   getRoutePath(): string {
-    return '<RoutePath>'; // e.g. '/customer-entity'
+    return '<RoutePath>'; // '/customer-entity', '/project-task-entity' (hyphens only; never build it from getStructureName())
   }
 
   getRouteNameSpace(): string {

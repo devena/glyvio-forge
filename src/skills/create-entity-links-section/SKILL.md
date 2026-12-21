@@ -132,7 +132,7 @@ glyvio_core.entityLinkService.registerType({
 });
 ```
 
-The entity needs an entity modal (`/<entity>-entity` route): the picker searches and labels records through it (`_fetchItems` and its chip). The same call changes the label or icon of a type the core already registers.
+The entity needs an entity modal on its canonical route (`/<structure-name>-entity`, every `_` as `-`: `project_task` → `/project-task-entity`; with an underscore in the path the type silently disappears from the picker): the picker searches and labels records through it (`_fetchItems` and its chip). The same call changes the label or icon of a type the core already registers.
 
 ### Step 6: i18n
 

@@ -76,7 +76,7 @@ The executing agent MUST strictly adhere to these rules:
 
 1. **No External Imports for Glyvio Globals**: Glyvio classes, decorators, services, and entities are injected globally at runtime. Do NOT import them from core packages.
    - _Example:_ Use `new glyvio_core.SimpleGanttGroupDesign(...)`, NOT `import { SimpleGanttGroupDesign } ...`
-2. **Routing Rules**: `getRoutePath()` must return a path starting with `/` followed by alphanumeric characters or underscores.
+2. **Routing Rules**: `getRoutePath()` must return a path starting with `/` followed by lowercase letters, digits and hyphens, never underscores.
 3. **Data Types & Models**: All referenced model fields must exist under the namespace `glyvio_entity.<EntityName>`.
 4. **No `any` or force cast**: Do not use `any` or force cast to `any` to resolve type errors. Find another way to solve the problem.
 5. **`events()` rule**: `SimpleGanttPage` inherits an *abstract* `events()` from `CorePage` — it is easy to forget when authoring a page from this blueprint alone. Every concrete Gantt page **must** implement it (return `undefined` if there are no custom `action.key` handlers). Omitting it is a compile error (`TS2515`), not a silent bug, but it has bitten every first-time implementer of this page type so far — implement it even if empty.
