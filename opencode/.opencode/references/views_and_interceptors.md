@@ -34,6 +34,41 @@ glyvio_core.routerService.loadRoutes([MyListPageRoute, MyEditModalRoute /* ... *
 
 ---
 
+### Canonical routes of an entity
+
+The platform finds the screens of a record **by path**, from the entity's structure name, with every `_` replaced by `-`:
+
+| Screen | Path | `client` | `project_task` |
+|---|---|---|---|
+| Picker / entity modal (`SimpleEntityModal`, `TableEntityModal`) | `/<structure-name>-entity` | `/client-entity` | `/project-task-entity` |
+| Details sidebar, opened with `{ id }` | `/<structure-name>-view` | `/client-view` | `/project-task-view` |
+
+Write the path as a literal. Never build it with `getStructureName()`: the structure name has underscores.
+
+```typescript
+// ❌ registers '/project_task-entity': the modal opens from your own fields, but nothing else finds it
+return `/${glyvio_structure.AllEntities.projectTask.getStructureName()}-entity`;
+
+// ✅
+return '/project-task-entity';
+```
+
+No error shows when the path is wrong. What stops working:
+
+- the title of the record's conversation in the internal chat is plain text, not the link that opens the record;
+- a record mentioned in a message (`#[label](project_task:<id>)`) has no chip or card;
+- the type does not appear in the "Vínculos" picker, even after `entityLinkService.registerType`, and its links are left out;
+- the modal is not made available offline automatically with the entity.
+
+Check it in the running app (both must return a route):
+
+```typescript
+glyvio_core.routerService.getRouteForEntity('project_task', 'ENTITY_MODAL');
+glyvio_core.routerService.getRouteForEntity('project_task', 'SIDEBAR_VIEW');
+```
+
+Fixing an existing screen: change `getRoutePath()` and every place that repeats the old path (the `pathEntityModal` of the textfields, other plugins). Prefer `new <Entity>EntityModalRoute().getRoutePath()` over repeating the string.
+
 ## 2. View lifecycle (every page, modal, sidebar, cart, side panel)
 
 1. `initState(state)` — once, when the view is mounted. Read `state.routeParams`, set defaults,

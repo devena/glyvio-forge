@@ -26,7 +26,7 @@ To run this skill, the agent must obtain or ask for the following inputs:
 
 1. **Sidebar Name** (e.g., `Task`, `Invoice`): The name of the sidebar class and logical context.
 2. **Plugin Namespace** (e.g., `my_plugin`): The namespace registered for the plugin.
-3. **Route Path** (e.g., `/task-view`): The URL path (must start with `/` and be a single word/slug).
+3. **Route Path**: for the details of a record, `/<structure-name>-view` with **every `_` replaced by `-`** (`task` → `/task-view`, `project_task` → `/project-task-view`), so its links open this sidebar; see "Canonical routes of an entity" in `~/.claude/references/views_and_interceptors.md`.
 4. **Main Tab Section Designs**: Form or list sections displayed in the primary/default tab view.
 5. **Sub-Tab Navigation Options**: Additional sidebar routes linked as tabs (e.g. `AttachmentSidebarRoute`).
 6. **Route Parameters**: Parameters passed when loading the sidebar container (e.g. `id`).
@@ -39,7 +39,7 @@ The executing agent MUST strictly adhere to these rules:
 
 1. **No External Imports for Glyvio Globals**: Glyvio classes, decorators, services, and entities are injected globally at runtime. Do NOT import them from core packages.
    - _Example:_ Use `new glyvio_core.TabSidebarDesign(...)`, NOT `import { TabSidebarDesign } ...`
-2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by alphanumeric characters or underscores.
+2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by lowercase letters, digits and hyphens, never underscores.
 3. **No any or force cast**: Do not use `any` or force cast to `any` to resolve type errors. Find another way to solve the problem.
 4. **`events()` — EventReturn rule**: Every new `action.key` handler added to `events()` **must** return `'STATE_UPDATE'` when it mutates state properties directly. Use `'STATE_FREEZED'` only for navigation actions (`pushPage`, `pushModal`, `popModal`). Never return `undefined` from a newly added key — that is a silent no-op.
 5. **A table/grid-like section embedded in a tab's content needs its own `userConfigKey`**: if `sectionsContentDesign` (or a sub-tab route) renders a configurable `TableLayoutDesign`/`TableSectionDesign`/grid, give that section its own `userConfigKey` distinct from the tab sidebar's own — this has been retrofitted after the fact in multiple plugins because the sidebar-level config doesn't automatically cover per-widget table/grid preferences. See the matching rule in `create-sidebar`.

@@ -26,7 +26,7 @@ To run this skill, the agent must obtain or ask for the following inputs:
 
 1. **Sidebar Name** (e.g., `TaskType`, `ProductDetail`): The name of the sidebar class and logical context.
 2. **Plugin Namespace** (e.g., `my_plugin`): The namespace registered for the plugin.
-3. **Route Path** (e.g., `/task-type-sidebar`): The URL path (must start with `/` and be a single word/slug).
+3. **Route Path**: for the details of a record, `/<structure-name>-view` with **every `_` replaced by `-`** (`task_type` → `/task-type-view`), so its links open this sidebar; see "Canonical routes of an entity" in `~/.claude/references/views_and_interceptors.md`. A sidebar that is not a record's details (settings, a helper panel) takes any other hyphenated slug.
 4. **Layout Components**:
    - **Sections** (e.g., `GridSectionDesign`, `FormSectionDesign`): Sections structure for rendering the sidebar body.
    - **Upload Support**: Whether files dropped on the sidebar should be **attached** (`allowDropAttachment = true`) or have their **content read** (`FileDropAreaDesign`) — see "Dropped Files: Attach vs. Read".
@@ -40,7 +40,7 @@ The executing agent MUST strictly adhere to these rules:
 
 1. **No External Imports for Glyvio Globals**: Glyvio classes, decorators, services, and entities are injected globally at runtime. Do NOT import them from core packages.
    - _Example:_ Use `new glyvio_core.SimpleSidebarDesign(...)`, NOT `import { SimpleSidebarDesign } ...`
-2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by alphanumeric characters or underscores.
+2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by lowercase letters, digits and hyphens, never underscores.
 3. **No any or force cast**: Do not use `any` or force cast to `any` to resolve type errors. Find another way to solve the problem.
 4. **`events()` — EventReturn rule**: Every new `action.key` handler added to `events()` **must** return `'STATE_UPDATE'` when it mutates state properties directly. Use `'STATE_FREEZED'` only for navigation actions (`pushPage`, `pushModal`, `popModal`). Never return `undefined` from a newly added key — that is a silent no-op.
 5. **A table/grid-like section embedded inside a sidebar needs its own `userConfigKey`, separate from the sidebar's own**: if a `sectionsDesign` entry renders a `TableLayoutDesign`/`TableSectionDesign` or grid with user-configurable columns/layout (not just the sidebar's own `state.userConfigKey` set in `initState`), that section needs a distinct `userConfigKey` of its own so column/layout preferences persist independently of the sidebar shell. This has been retrofitted after the fact in multiple plugins because it's easy to assume the sidebar-level `userConfigKey` already covers an embedded table — it doesn't cover per-widget config the same way a full `SimpleTablePage` does. Set it explicitly wherever a sidebar embeds a configurable table/grid.
@@ -133,7 +133,7 @@ export interface <SidebarName>SidebarState extends glyvio_core.SimpleSidebarStat
  */
 export class <SidebarName>SidebarRoute extends glyvio_core.SimpleSidebarRoute<<SidebarName>SidebarRouteParams> {
   getRoutePath(): string {
-    return '<RoutePath>'; // e.g. '/task-type-sidebar'
+    return '<RoutePath>'; // e.g. '/task-type-view'
   }
 
   getRouteNameSpace(): string {

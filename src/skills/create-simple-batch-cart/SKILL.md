@@ -40,7 +40,7 @@ The executing agent MUST strictly adhere to these rules:
 
 1. **No External Imports for Glyvio Globals**: Glyvio classes, decorators, services, and entities are injected globally at runtime. Do NOT import them from core packages.
    - _Example:_ Use `new glyvio_core.SimpleBatchCartDesign(...)`, NOT `import { SimpleBatchCartDesign } ...`
-2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by alphanumeric characters or underscores.
+2. **Strict Routing rules**: `getRoutePath()` must return a path starting with `/` followed by lowercase letters, digits and hyphens, never underscores.
 3. **No any or force cast**: Do not use `any` or force cast to `any` to resolve type errors. Find another way to solve the problem.
 4. **`events()` — EventReturn rule**: Every new `action.key` handler added to `events()` **must** return `'STATE_UPDATE'` when it mutates state properties directly. Use `'STATE_FREEZED'` only for navigation actions (`pushPage`, `pushModal`, `popModal`). Never return `undefined` from a newly added key — that is a silent no-op.
 5. **Interceptor base class — use `SimpleBatchCartInterceptor`, never `SimpleCartListener` (NON-NEGOTIABLE)**: `SimpleCartListener<S>` targets `SimpleCart`/`SimpleCartDesign` only — it has no `getDtoLayout`, `getEntitiesFromDto`, `getDtoSpreadsheetFromLine`, `getSpreadsheetLayout`, or `onUpdateItem` hooks. It compiles fine against a batch cart's state type (both extend `CoreCartState`), which is exactly what makes this mistake easy to miss — the resulting class silently has **no way** to intercept any batch-specific behavior. Always extend `glyvio_core.SimpleBatchCartInterceptor<S, I>` for a batch cart's interceptor, and pass **both** type parameters (state **and** DTO item).
