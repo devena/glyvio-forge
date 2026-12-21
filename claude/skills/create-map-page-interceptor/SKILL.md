@@ -13,7 +13,7 @@ Hooks of `glyvio_core.SimpleMapPageInterceptor<S, E>` (each runs after the page'
 | `getDesignForCell(state, item, design: SimpleMapCellDesign)` | mutate a pin: `title`, `description`, `colorTheme`, `latitude`, `longitude` |
 | `populateQueryBuilder(state, queryBuilder)` | add restrictions/filters to every load (area filter still applies) |
 | `populateMainFilter(state, filter: QueryBuilderFilter, text)` | extend the search filter (e.g. push to `filter.ors`) |
-| `populateJeannieContext(state, context)` | extend the assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Plus the common view-interceptor hooks (`~/.claude/references/views_and_interceptors.md` §3). The pin tap
 (`onCellTap`) is not interceptable.

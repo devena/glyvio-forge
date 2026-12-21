@@ -12,7 +12,7 @@ Hooks of `glyvio_core.SimpleEditPageInterceptor<S>` (each runs after the page's 
 | `getDesign(state, design: SimpleEditPageDesign)` | add/hide sections and fields, add tabs (`tabsDesign`), add buttons to `actionBarDesign`/app bar |
 | `onEntityUpdate(state, structureName, objectId)` | react when a listened record changed |
 | `getActiveFilterChips(state, chips)` / `clearFilter(state, key)` | filters you added (newer versions with a filter sidebar) |
-| `populateJeannieContext(state, context)` | assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Plus the common hooks (`onInitState`, `onRefreshState`, `onEvent`, `getEntitiesListenning`, …) —
 `.opencode/references/views_and_interceptors.md` §3.

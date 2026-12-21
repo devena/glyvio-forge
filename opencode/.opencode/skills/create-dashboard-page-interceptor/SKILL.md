@@ -17,7 +17,7 @@ The interceptor hooks run after the page's own implementation of each step:
 | `fetchItem(state, key, data): Promise<unknown>` | return **new data** for a key (yours, or replace the page's); return `undefined` to keep `data` |
 | `getDesignForCell(state, key, data, design: DashboardLayoutFieldDesign)` | **mutate** the cell the page built (for an unknown key the page builds an empty cell: set `design.child`, `columns`, `autoHeight`) |
 | `getActiveFilterChips(state, chips)` / `clearFilter(state, key)` | describe and clear the filters you added |
-| `populateJeannieContext(state, context)` | extend the assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 | `HomePageInterceptor` only: `fetchJeannieSuggestions(state, suggestions)`, `fetchAlerts(state, alerts)` | push items to the home's "Jeannie suggestions" and "alerts" cards |
 
 Plus the hooks every view interceptor inherits (`.opencode/references/views_and_interceptors.md` §3).

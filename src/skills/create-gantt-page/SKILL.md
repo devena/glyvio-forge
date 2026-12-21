@@ -454,5 +454,5 @@ new glyvio_core.SimpleGanttBarDependencyDesign({
 
 ## ⚠️ Known Gaps
 
-- To customize an *existing* Gantt page from another plugin, use the `create-gantt-page-interceptor` skill (extends `glyvio_core.SimpleGanttPageInterceptor<S, E, GS>`; hooks: `getDesign`, `getDesignForGroup`, `getDesignForBar`, `populateQueryBuilder`, `populateMainFilter`, `populateIntervalFilter`, `onBarChange`, `populateJeannieContext`).
+- To customize an *existing* Gantt page from another plugin, use the `create-gantt-page-interceptor` skill (extends `glyvio_core.SimpleGanttPageInterceptor<S, E, GS>`; hooks: `getDesign`, `getDesignForGroup`, `getDesignForBar`, `populateQueryBuilder`, `populateMainFilter`, `populateIntervalFilter`, `onBarChange`, `populateJeannieScreenContext` (skill `expose-screen-to-jeannie`)).
 - No automatic critical-path/scheduling calculation — this page type only displays bars and persists manual drag/resize. Any "does rescheduling A also push back B" logic is on the consuming plugin.

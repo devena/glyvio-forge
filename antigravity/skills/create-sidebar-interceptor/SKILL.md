@@ -27,7 +27,8 @@ This document defines a structured AI agent skill. Other AI coding agents or dev
 
 - `getListenerRoute(): new () => CoreRoute<any>` — **abstract, required.** Binds the interceptor to the target sidebar's route class.
 - `getDesign(state, design: SimpleSidebarDesign): void` — customizes the sidebar's visual layout (app bar, sections, buttons) after the concrete view's own `getDesign` has run.
-- `populateJeannieContext(state, context?: CoreJeannieContext): CoreJeannieContext | undefined` — augments the context sent to the Jeannie AI assistant for this sidebar.
+- `populateJeannieScreenContext(state, context: JeannieScreenContext): Promise<void>` — adds actions and context the Jeannie gets from this sidebar; change `context` in place (skill `expose-screen-to-jeannie`).
+- `populateJeannieContext(state, context?: CoreJeannieContext): CoreJeannieContext | undefined` — old form of the same, still answered; do not use it in new code.
 - `onInitState(state): Promise<void>` — runs once, right after the concrete view's `initState` completes.
 - `onRefreshState(state): Promise<void>` — runs right after the concrete view's `refreshState` completes.
 - `onUpdateState(key, oldState, newState): Promise<void>` — runs when a specific state key is patched from the client.
@@ -45,7 +46,7 @@ For every regular (non-reserved) action, the framework runs the concrete view's 
 Consequences:
 - `onEvent` fires **after** `events()` has already fully executed for that action key. It **cannot prevent, cancel, or alter** what the concrete view already did — it is not a "before" hook and has no way to short-circuit the response.
 - Its only influence on control flow is: if the view's `events()` returned `undefined` for a key it didn't recognize, the interceptor firing forces the response to `'STATE_UPDATE'`. That lets an interceptor react to a **brand-new custom key it made up itself** (e.g. one added via its own extra button in `getDesign`) — it does not let it hijack a key the concrete view already handles.
-- Framework-reserved actions (keys starting with `_`, such as file uploads delivered by the app) never reach `onEvent` at all. Only the hooks listed above (e.g. `populateJeannieContext`) are wired for interceptors.
+- Framework-reserved actions (keys starting with `_`, such as file uploads delivered by the app) never reach `onEvent` at all. Only the hooks listed above (e.g. `populateJeannieScreenContext`) are wired for interceptors.
 - Example: the core `AttachmentSidebar`/`AttachmentSidePanel` handle the `newFile`, `onAttachmentVisibilityChosen` and `onSelectAttachmentType` buttons in their own `events()`. An interceptor's `onEvent` sees those keys only after the upload flow already ran — at most it can chain an additional side effect (log, notify, refresh something else).
 
 ---
@@ -301,10 +302,10 @@ export class <InterceptorClassName> extends <TargetBaseInterceptorClass> {
   }
 
   /**
-   * Augments the context sent to the Jeannie AI assistant for this sidebar. Optional.
+   * Adds actions and context the Jeannie gets from this sidebar (skill `expose-screen-to-jeannie`). Optional.
    */
-  override populateJeannieContext(state: <TargetStateClass>, context?: glyvio_core.CoreJeannieContext): glyvio_core.CoreJeannieContext | undefined {
-    return context;
+  override async populateJeannieScreenContext(state: <TargetStateClass>, context: glyvio_core.JeannieScreenContext): Promise<void> {
+    // context.actions.push({ ... });
   }
 }
 ```

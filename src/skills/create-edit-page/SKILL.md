@@ -4,6 +4,8 @@ description: "Generates a full-screen form page (SimpleEditPage) to create or ed
 ---
 # Agent Skill: Create an Edit Page
 
+> **Jeannie on this screen:** the core already gives her the title, record, filters and rows. To let her act here (fill in fields, save), use the skill `expose-screen-to-jeannie`; actions that save, send or delete must ask for confirmation.
+
 `glyvio_core.SimpleEditPage<S>` is a page whose body is a list of sections (`sectionsDesign`) plus
 an action bar (`actionBarDesign`). It is the full-screen counterpart of `create-edit-modal`:
 

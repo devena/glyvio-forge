@@ -12,7 +12,7 @@ Hooks of `glyvio_core.SimpleWorkflowPageInterceptor<S, N>`:
 | `getDesignForNode(state, node, design: SimpleWorkflowPageNodeDesign)` | mutate a node card (`contentDesign`, `colorTheme`, `width`, `height`, `visible`) |
 | `getEdges(state, edges: SimpleWorkflowPageEdgeDesign[]): SimpleWorkflowPageEdgeDesign[]` | **return** the edge list — filter, recolor (`colorTheme`), relabel (`label`) or add edges (`fromKey`, `toKey`, `linkKey`) |
 | `onAddNode(state, fromKey, linkKey)` | side effect after the page created a step |
-| `populateJeannieContext(state, context)` | assistant context |
+| `populateJeannieScreenContext(state, context)` | actions and context the Jeannie gets from this screen (skill `expose-screen-to-jeannie`; `populateJeannieContext` is the old form) |
 
 Plus the common hooks (`@@REFERENCES@@/views_and_interceptors.md` §3). `onNodeTap` is not interceptable.
 
